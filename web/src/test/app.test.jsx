@@ -260,6 +260,7 @@ describe("Mock | Real toggle, presenter keys, Reset and aria-disabled", () => {
   });
   it("P toggles presenter mode, Esc leaves it, there is still no banner, and modifier keys and typing are ignored", async () => {
     await mount();
+    fireEvent.click(screen.getByTestId("mode-modal-ok")); // the open modal owns the keyboard: close it before pressing keys
     const press = (key, init = {}, target = document.body) => fireEvent.keyDown(target, { key, ...init });
     expect(screen.getByTestId("presenter")).toHaveAttribute("aria-pressed", "false");
     press("p");
