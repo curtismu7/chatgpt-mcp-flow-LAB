@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { CONNECTOR_MANIFEST, MISTAKES, ORIGINS, PARTICIPANTS, PHASES, STEPS } from '../server/src/definition.js';
 import { BUILTIN, defaultListPath, readHiddenList, scanHistory, scanTree } from './lib/neutrality.mjs';
@@ -53,6 +54,16 @@ test('the hidden-list scanner reports a file and an index, never the matched tex
     assert.ok(!JSON.stringify(hits).includes(needle));
     assert.equal(readHiddenList(path.join(dir, 'absent.txt')), null);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the canonical shared stylesheet has exactly one valid pin', () => {
+  const pin = fs.readFileSync(path.join(root, 'scripts/standalone-ui.sha256'), 'utf8');
+  assert.equal(pin.split('\n').filter(Boolean).length, 1, 'one pin entry, so every line is both required and well formed');
+  execFileSync('bash', [path.join(root, 'scripts/check-ui-standard.sh')], {
+    cwd: root,
+    env: { ...process.env, STANDALONE_UI_CANONICAL: path.join(root, 'web/src/styles/standalone-ui.css') },
+    stdio: 'pipe',
+  });
 });
 
 test('this repo tree has no customer identifier, no real hostname (built-in checks)', () => {
