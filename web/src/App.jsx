@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import TopMenu, { applyFontSize } from "./top-menu/TopMenu.jsx";
+import ShellBar from "./top-menu/ShellBar.jsx";
+import { applyFontSize } from "./top-menu/TopMenu.jsx";
 import TalkTrackDialog from "./talk-track/TalkTrackDialog.jsx";
-import ShelfLink from "./components/ShelfLink.jsx";
 import VerifyMark from "./components/VerifyMark.jsx";
 import { getDiagram, getFlow, getHealth, getInfo, postMode, postReset, postRun, getTalkTrack } from "./lib/api.js";
 import { STATUS_WORD } from "./lib/phases.js";
@@ -181,33 +181,22 @@ export default function App({ baseMs = BASE_MS }) {
   return (
     <div className={`app${presenter ? " presenter" : ""}`}>
       <a className="skip" href="#main">Skip to content</a>
-      <header className="shell-bar">
-        <span className="shell-brand">
-          <span className="shell-logo" aria-hidden="true">MCP</span>
-          <h1>AI assistant to MCP: how the call is authorized</h1>
-          <span className="shell-badge" data-testid="mode-badge" title={`Teaching demo: in-process stubs on 127.0.0.1${health ? `, health ${health.state}` : ""}`}>{modeName}</span>
-        </span>
-        {!presenter && (
-          <nav className="shell-nav" aria-label="Sections">
-            {[["sequence", "Sequence"], ["interlocks", "Interlocks"], ["about", "What is real"]].map(([id, text]) => (
-              <a key={id} href={`#${id}`} aria-current={tab === id ? "page" : undefined} onClick={(e) => { e.preventDefault(); changeTab(id); }}>{text}</a>
-            ))}
-          </nav>
-        )}
-        <TopMenu
+      <ShellBar
+          brand={{ mark: "MCP", name: "AI assistant to MCP: how the call is authorized" }}
+          nav={presenter ? undefined : { items: [{ id: "sequence", label: "Sequence" }, { id: "interlocks", label: "Interlocks" }, { id: "about", label: "What is real" }], current: tab, onSelect: changeTab }}
           mode={{ value: "mock", onChange: (v) => (v === "real" ? chooseReal() : chooseMock()), realAvailable: modeInfo ? modeInfo.realAvailable !== false : true, realHint: modeInfo?.realReason }}
           theme={{ value: theme, onChange: setTheme }}
           fontSize={{ value: fontStep, onChange: setFontStep }}
           present={{ active: presenter, onToggle: togglePresenter }}
           talkTrack={{ active: talkOpen, onToggle: () => setTalkOpen((v) => !v) }}
           onReset={reset}
-        >
-          <ShelfLink />
-          <VerifyMark id="chatgpt-mcp-flow" />
-        </TopMenu>
-      </header>
+          shelf
+        />
       <main id="main" className="page" tabIndex={-1}>
         <p className="mode-note" role="status" aria-live="polite" data-testid="mode-note">{modeNote}</p>
+        <VerifyMark id="chatgpt-mcp-flow" />
+        <h1 className="page-title">AI assistant to MCP: how the call is authorized</h1>
+        <span className="mode-chip mode-badge" data-mode={modeName.toLowerCase()} data-testid="mode-badge" title={`Teaching demo: in-process stubs on 127.0.0.1${health ? `, health ${health.state}` : ""}`}>{modeName}</span>
         {loadError && <div className="alert" role="alert">The control API did not answer: {loadError}</div>}
         {!(flow && diagram) && !loadError && <p className="muted">Loading the flow definition...</p>}
         {flow && diagram && tab === "sequence" && (

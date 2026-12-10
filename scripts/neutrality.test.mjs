@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { CONNECTOR_MANIFEST, MISTAKES, ORIGINS, PARTICIPANTS, PHASES, STEPS } from '../server/src/definition.js';
 import { BUILTIN, defaultListPath, readHiddenList, scanHistory, scanTree } from './lib/neutrality.mjs';
@@ -13,9 +14,11 @@ const j = (...p) => p.join('');
 test('the built-in scanner catches assembled customer tokens and real hostnames, and passes neutral text', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mf-neutral-'));
   try {
-    const bad = [j('see ', 'U', 'H', 'G', ' docs'), j('the ', 'hs', 'id', ' idp'), j('United', 'Health', ' group'), j('scope ', 'rx', '.price', '.read'), j('Digital ', 'Front', ' Door'), 'fetch https://' + j('api.', 'vendor', '.com') + '/x'];
+    const w3 = j('http', ':', '//www.w3.org');
+    const raw = j('https', ':', '//raw.githubusercontent.com');
+    const bad = [j('see ', 'U', 'H', 'G', ' docs'), j('the ', 'hs', 'id', ' idp'), j('United', 'Health', ' group'), j('scope ', 'rx', '.price', '.read'), j('Digital ', 'Front', ' Door'), 'fetch https://' + j('api.', 'vendor', '.com') + '/x', 'fetch ' + w3 + '/attacker', 'fetch ' + raw + '/curtismu7/some-other-repo/main/postman/collection', 'fetch ' + raw + '/curtismu7/chatgpt-mcp-flow-LAB/main/elsewhere', 'fetch ' + raw + '/curtismu7/other-repo/main/postman/collection', 'xmlns:evil="' + w3 + '/2000/svg"'];
     bad.forEach((t, i) => fs.writeFileSync(path.join(dir, `bad${i}.txt`), t));
-    fs.writeFileSync(path.join(dir, 'good.txt'), 'Example Corp, items.read, https://auth.example/x, https://a.invalid, http://127.0.0.1:6650/api, a front door, ordinary words like optimum and thug');
+    fs.writeFileSync(path.join(dir, 'good.txt'), 'Example Corp, items.read, https://auth.example/x, https://a.invalid, http://127.0.0.1:6650/api, a front door, ordinary words like optimum and thug, xmlns="' + w3 + '/2000/svg", xmlns:xlink="' + w3 + '/1999/xlink", ' + raw + '/curtismu7/chatgpt-mcp-flow-LAB/main/postman/collection');
     const hits = scanTree(dir, null);
     const files = new Set(hits.map((h) => h.file));
     bad.forEach((_, i) => assert.ok(files.has(`bad${i}.txt`), `bad${i}.txt is detected`));
@@ -51,6 +54,16 @@ test('the hidden-list scanner reports a file and an index, never the matched tex
     assert.ok(!JSON.stringify(hits).includes(needle));
     assert.equal(readHiddenList(path.join(dir, 'absent.txt')), null);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the canonical shared stylesheet has exactly one valid pin', () => {
+  const pin = fs.readFileSync(path.join(root, 'scripts/standalone-ui.sha256'), 'utf8');
+  assert.equal(pin.split('\n').filter(Boolean).length, 1, 'one pin entry, so every line is both required and well formed');
+  execFileSync('bash', [path.join(root, 'scripts/check-ui-standard.sh')], {
+    cwd: root,
+    env: { ...process.env, STANDALONE_UI_CANONICAL: path.join(root, 'web/src/styles/standalone-ui.css') },
+    stdio: 'pipe',
+  });
 });
 
 test('this repo tree has no customer identifier, no real hostname (built-in checks)', () => {

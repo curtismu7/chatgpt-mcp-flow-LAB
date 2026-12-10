@@ -94,23 +94,21 @@ try {
   for (const name of ['Interlocks', 'What is real', 'Sequence']) {
     await page.getByRole('link', { name, exact: true }).click();
     check((await page.getByTestId('sim-banner').count()) === 0, `no banner on the ${name} tab`);
-    // The shared TopMenu: a mode <select> whose value is the current mode, plus Reset.
-    check(await page.getByTestId('mode-select').isVisible() && (await page.getByTestId('mode-select').inputValue()) === 'mock' && await page.getByTestId('reset').isVisible(), `Mock | Real toggle (Mock selected) and Reset in the header on the ${name} tab`);
+    // The shared TopMenu segments the current mode; Reset remains in the header.
+    check((await page.getByTestId('mode-mock').getAttribute('aria-pressed')) === 'true' && await page.getByTestId('reset').isVisible(), `Mock | Real toggle (Mock selected) and Reset in the header on the ${name} tab`);
     check(/MOCK/.test(await page.getByTestId('mode-badge').innerText()), `the MOCK badge names the mode on the ${name} tab`);
   }
   check(await page.locator('main').count() === 1, 'one main landmark');
   // Real is refused with an honest message and the page stays in Mock
-  // Real is shown but disabled (aria-disabled, still focusable) and its title says why; the page stays in Mock.
-  // The shared TopMenu: Real is a disabled <option> whose title carries the refusal; selecting it is refused.
-  await page.waitForFunction(() => document.querySelector('[data-testid="mode-real"]')?.disabled === true, null, { timeout: 15000 });
+  // Real is unavailable through aria-disabled (still focusable); its title says why and Mock stays selected.
+  await page.waitForFunction(() => document.querySelector('[data-testid="mode-real"]')?.getAttribute('aria-disabled') === 'true', null, { timeout: 15000 });
   const realTitle = (await page.getByTestId('mode-real').getAttribute('title')) || '';
   check(/Live mode is not available/.test(realTitle), `Real is disabled and its title explains why: "${realTitle.slice(0, 80)}"`);
-  // A disabled option cannot be chosen: the select still shows mock and the page stays in Mock.
-  check((await page.getByTestId('mode-select').inputValue()) === 'mock' && /MOCK/.test(await page.getByTestId('mode-badge').innerText()), 'the page stays in Mock');
+  check((await page.getByTestId('mode-mock').getAttribute('aria-pressed')) === 'true' && /MOCK/.test(await page.getByTestId('mode-badge').innerText()), 'the page stays in Mock');
   check((await page.getByTestId('mode-note').innerText()) === '', 'choosing Mock leaves no note');
   // P and Esc
   await page.keyboard.press('p');
-  check((await page.getByTestId('presenter').getAttribute('aria-pressed')) === 'true' && await page.getByTestId('mode-select').isVisible(), 'P turns presenter mode on; the Mock | Real toggle stays');
+  check((await page.getByTestId('presenter').getAttribute('aria-pressed')) === 'true' && await page.getByTestId('mode-seg').isVisible(), 'P turns presenter mode on; the Mock | Real toggle stays');
   await page.keyboard.press('Control+p');
   check((await page.getByTestId('presenter').getAttribute('aria-pressed')) === 'true', 'Ctrl+P is ignored');
   await page.keyboard.press('Escape');
@@ -224,7 +222,8 @@ try {
   await page.getByTestId('presenter').click();
 
   // Dark theme
-  await page.getByTestId('theme-select').selectOption('dark');
+  await page.getByTestId('view-menu').click();
+  await page.getByTestId('view-theme-dark').click();
   check((await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'theme toggles to dark');
   await page.getByTestId('frame-14').click();
   await settle(page);
@@ -237,14 +236,16 @@ try {
   await page.setViewportSize({ width: 375, height: 844 });
   await settle(page);
   for (const theme of ['dark', 'light']) {
-    if (theme === 'light') await page.getByTestId('theme-select').selectOption('light');
+    if (theme === 'light') { await page.getByTestId('menu-button').click(); await page.locator('.sheet [data-testid="sheet-theme-light"]').click(); await page.getByTestId('menu-button').click(); }
     for (const name of ['Sequence', 'Interlocks', 'What is real']) {
-      await page.getByRole('link', { name, exact: true }).click();
+      await page.getByTestId('menu-button').click();
+      await page.getByTestId(`sheet-nav-${name === 'Sequence' ? 'sequence' : name === 'Interlocks' ? 'interlocks' : 'about'}`).click();
       const w = await page.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
       check(w.s <= w.c, `375px ${theme} ${name}: no horizontal scroll (${w.s} <= ${w.c})`);
     }
   }
-  await page.getByRole('link', { name: 'Sequence', exact: true }).click();
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('sheet-nav-sequence').click();
   const scroll = await page.evaluate(() => { const e = document.querySelector('.flow-scroll'); return { s: e.scrollWidth, c: e.clientWidth }; });
   check(scroll.s > scroll.c, `375px: the diagram scrolls inside its own frame instead of shrinking (${scroll.s} > ${scroll.c})`);
   await shot('8-mobile-light');
