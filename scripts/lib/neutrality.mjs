@@ -28,10 +28,15 @@ const URL_RE = /\bhttps?:\/\/(?:[^\s/@'"`]*@)?([A-Za-z0-9.[\]-]+)(\/[^\s'"`)>\]]
 // the family UI guard (scripts/check-ui-standard.sh) downloads the canonical stylesheet and the list of its past versions
 // from exactly these two URLs
 const ALLOWED_RAW_PATH = /^\/curtismu7\/AI-DEMO-Standalone\/main\/(?:shared\/standalone-ui\.css|scripts\/ui-sheet-versions\.txt)(?:\}|$)/;
-export const urlAllowed = (host, urlPath = '') => {
+// Fixed standards, not customer hosts: the vendored kit constructs this download from the consumer's repo and slug.
+const ALLOWED_POSTMAN_RAW_PATH = /^\/curtismu7\/chatgpt-mcp-flow-LAB\/main\/postman(?:\/|$)/;
+const KIT_POSTMAN_SOURCE = /^https:\/\/raw\.githubusercontent\.com\/\$\{postman\.repo\}\/main\/postman$/;
+const XML_NAMESPACE = /\s+xmlns(?::xlink)?\s*=\s*(['"])(?:http:\/\/www\.w3\.org\/2000\/svg|http:\/\/www\.w3\.org\/1999\/xlink)\1/g;
+export const urlAllowed = (host, urlPath = '', source = '') => {
   const h = host.replace(/\.$/, '');
   if (h.toLowerCase() === 'github.com') return ALLOWED_GITHUB_PATH.test(urlPath);
-  if (h.toLowerCase() === 'raw.githubusercontent.com') return ALLOWED_RAW_PATH.test(urlPath);
+  if (h.toLowerCase() === 'raw.githubusercontent.com') return ALLOWED_RAW_PATH.test(urlPath) || ALLOWED_POSTMAN_RAW_PATH.test(urlPath) || KIT_POSTMAN_SOURCE.test(source);
+  if (h.toLowerCase() === 'www.w3.org') return false;
   return ALLOWED_HOST.test(h);
 };
 
@@ -63,7 +68,7 @@ export function scanTree(root, hidden) {
     const text = read(f);
     if (!isLock(f)) {
       for (const b of BUILTIN) if (b.re.test(text)) hits.push({ file: rel, rule: b.id });
-      for (const m of text.matchAll(URL_RE)) if (!urlAllowed(m[1], m[2])) { hits.push({ file: rel, rule: 'real-hostname' }); break; }
+      for (const m of text.replace(XML_NAMESPACE, '').matchAll(URL_RE)) if (!urlAllowed(m[1], m[2], m[0])) { hits.push({ file: rel, rule: 'real-hostname' }); break; }
     }
     if (hidden) hidden.forEach((s, i) => { if (text.includes(s)) hits.push({ file: rel, rule: `hidden-${i + 1}` }); });
   }

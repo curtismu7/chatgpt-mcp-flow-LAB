@@ -10,7 +10,7 @@ vi.mock("../lib/api.js", () => ({
 import * as api from "../lib/api.js";
 import App from "../App.jsx";
 
-// The header shows this lab's own Verified / In progress mark, read from the same /api/shelf call the Shelf link makes (through the lab-proxy that call
+// The page shows this lab's own Verified / In progress mark below the menu, read from the same /api/shelf call the Shelf link makes (through the lab-proxy that call
 // reaches the shelf, whose payload lists every demo with its mark). The lab's own /api/shelf has only { shelfUrl }, so there is no mark then.
 const mark = (status, label, extra = {}) => ({ status, label, note: "", updatedAt: "2026-11-15", source: "shipped", ...extra });
 const realFetch = globalThis.fetch;
@@ -26,17 +26,19 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); globalThis.fetch = realFetch; vi.clearAllMocks(); });
 
-describe("verification mark in the header", () => {
-  it("shows this lab's own mark beside the Shelf link, and no other lab's", async () => {
-    withShelf({ shelfUrl: "http://shelf.example", demos: [{ id: "other-lab", verification: mark("in-progress", "In progress") }, { id: "chatgpt-mcp-flow", verification: mark("verified", "Verified", { note: "Every phase run on the mock" }) }] });
+describe("verification mark below the standard menu", () => {
+  it("shows this lab's own mark below the Shelf link, and no other lab's", async () => {
+    withShelf({ shelfUrl: "http://shelf.example", demos: [{ id: "other-lab", verification: { status: "in-progress", label: "In progress" } }, { id: "chatgpt-mcp-flow", verification: { status: "verified", label: "Verified", note: "Every phase run on the mock" } }] });
     render(<App baseMs={1000} />);
     await screen.findByTestId("simulate");
     const bar = within(await screen.findByTestId("top-menu"));
-    expect(await bar.findByText("Verified")).toBeInTheDocument();
+    const mark = within(document.querySelector("main .verify"));
+    expect(await mark.findByText("Verified")).toBeInTheDocument();
     expect(bar.getByRole("link", { name: "Shelf" })).toBeInTheDocument();
-    expect(bar.queryByText("In progress")).toBeNull();
+    expect(bar.queryByText("Verified")).toBeNull();
+    expect(mark.queryByText("In progress")).toBeNull();
     expect(document.querySelectorAll(".verify")).toHaveLength(1);
-    expect(bar.getByText("Verified").closest(".verify")).toHaveAttribute("title", expect.stringContaining("Every phase run on the mock"));
+    expect(mark.getByText("Verified").closest(".verify")).toHaveAttribute("title", expect.stringContaining("Every phase run on the mock"));
   });
 
   it("shows nothing when the lab is opened on its own port (its /api/shelf has only shelfUrl), or the shelf has no mark for it", async () => {

@@ -13,9 +13,11 @@ const j = (...p) => p.join('');
 test('the built-in scanner catches assembled customer tokens and real hostnames, and passes neutral text', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mf-neutral-'));
   try {
-    const bad = [j('see ', 'U', 'H', 'G', ' docs'), j('the ', 'hs', 'id', ' idp'), j('United', 'Health', ' group'), j('scope ', 'rx', '.price', '.read'), j('Digital ', 'Front', ' Door'), 'fetch https://' + j('api.', 'vendor', '.com') + '/x'];
+    const w3 = j('http', ':', '//www.w3.org');
+    const raw = j('https', ':', '//raw.githubusercontent.com');
+    const bad = [j('see ', 'U', 'H', 'G', ' docs'), j('the ', 'hs', 'id', ' idp'), j('United', 'Health', ' group'), j('scope ', 'rx', '.price', '.read'), j('Digital ', 'Front', ' Door'), 'fetch https://' + j('api.', 'vendor', '.com') + '/x', 'fetch ' + w3 + '/attacker', 'fetch ' + raw + '/curtismu7/some-other-repo/main/postman/collection', 'fetch ' + raw + '/curtismu7/chatgpt-mcp-flow-LAB/main/elsewhere', 'fetch ' + raw + '/curtismu7/other-repo/main/postman/collection', 'xmlns:evil="' + w3 + '/2000/svg"'];
     bad.forEach((t, i) => fs.writeFileSync(path.join(dir, `bad${i}.txt`), t));
-    fs.writeFileSync(path.join(dir, 'good.txt'), 'Example Corp, items.read, https://auth.example/x, https://a.invalid, http://127.0.0.1:6650/api, a front door, ordinary words like optimum and thug');
+    fs.writeFileSync(path.join(dir, 'good.txt'), 'Example Corp, items.read, https://auth.example/x, https://a.invalid, http://127.0.0.1:6650/api, a front door, ordinary words like optimum and thug, xmlns="' + w3 + '/2000/svg", xmlns:xlink="' + w3 + '/1999/xlink", ' + raw + '/curtismu7/chatgpt-mcp-flow-LAB/main/postman/collection');
     const hits = scanTree(dir, null);
     const files = new Set(hits.map((h) => h.file));
     bad.forEach((_, i) => assert.ok(files.has(`bad${i}.txt`), `bad${i}.txt is detected`));
